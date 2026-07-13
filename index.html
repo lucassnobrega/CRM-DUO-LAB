@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%A7%B5</text></svg>">
+<title>🧵 DuoLab — Painel Mensal de Indicadores</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0e0e10; --panel:#17171a; --panel2:#1e1e22; --border:#2a2a2e;
+    --text:#f2f2f2; --muted:#9a9aa2; --orange:#7c5cff; --orange2:#a78bfa;
+    --green:#3ddc84; --red:#ff5c5c; --yellow:#ffcc4d;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:24px;
+  }
+  h1{font-size:22px; margin:0 0 4px 0;}
+  .subtitle{color:var(--muted); font-size:13px; margin-bottom:6px;}
+  .meta-badge{
+    display:inline-block; background:#1f3a2a; color:var(--green); font-size:11px; font-weight:700;
+    padding:3px 10px; border-radius:20px; margin-bottom:20px;
+  }
+  .section-title{
+    font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+    font-weight:700; margin:28px 0 12px 0; display:flex; align-items:center; gap:10px;
+  }
+  .section-title:first-of-type{margin-top:8px;}
+  .section-title .line{flex:1; height:1px; background:var(--border);}
+
+  .kpis{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:12px; margin-bottom:16px;
+  }
+  .kpi{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:16px;
+  }
+  .kpi.highlight{border-color:var(--orange);}
+  .kpi .label{font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:6px;}
+  .kpi .value{font-size:22px; font-weight:700;}
+  .kpi .value.orange{color:var(--orange2);}
+  .kpi .value.green{color:var(--green);}
+  .kpi .value.red{color:var(--red);}
+  .kpi .sub{font-size:11px; color:var(--muted); margin-top:4px;}
+
+  .controls{
+    display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; align-items:center;
+  }
+  .controls select, .controls input{
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 10px; border-radius:8px; font-size:13px;
+  }
+  .tabs{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
+  .tab{
+    padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px;
+    background:var(--panel); border:1px solid var(--border); color:var(--muted);
+  }
+  .tab.active{ background:var(--orange); color:#0d0a1a; border-color:var(--orange); font-weight:600;}
+
+  .grid2{display:grid; grid-template-columns:1.3fr 1fr; gap:16px; margin-bottom:20px;}
+  @media (max-width:900px){ .grid2{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px;
+  }
+  .panel h2{font-size:14px; margin:0 0 12px 0; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th, td{padding:8px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap;}
+  th{color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; cursor:pointer; user-select:none;}
+  th:hover{color:var(--text);}
+  tbody tr:hover{background:var(--panel2);}
+  .num{text-align:right; font-variant-numeric:tabular-nums;}
+  .tag{
+    display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:600;
+  }
+  .tag.produto{background:#1f3a2a; color:var(--green);}
+  .tag.insumo{background:#3a3320; color:var(--yellow);}
+  .tag.Piloto{background:#3a3320; color:var(--yellow);}
+  .tag.Lote{background:#1f3a2a; color:var(--green);}
+  .margem-alta{color:var(--green); font-weight:700;}
+  .margem-media{color:var(--yellow); font-weight:700;}
+  .margem-baixa{color:var(--red); font-weight:700;}
+
+  .order-row{cursor:pointer;}
+  .order-row td:first-child{font-weight:600;}
+  .items-subtable{display:none;}
+  .items-subtable.open{display:table-row;}
+  .items-subtable td{padding:0; border-bottom:1px solid var(--border);}
+  .items-inner{padding:8px 10px 14px 30px; background:#131315;}
+  .items-inner table{font-size:12px;}
+  .items-inner th{font-size:10px;}
+  .chevron{display:inline-block; width:14px; color:var(--muted); transition:transform .15s;}
+  .chevron.open{transform:rotate(90deg);}
+
+  .scroll-x{overflow-x:auto;}
+  .note{font-size:11px; color:var(--muted); margin-top:10px; line-height:1.5;}
+  .status-pill{padding:2px 8px; border-radius:20px; font-size:11px; background:#28282c;}
+  .pending-pill{padding:2px 8px; border-radius:20px; font-size:11px; background:#3a3320; color:var(--yellow);}
+</style>
+</head>
+<body>
+
+<h1>DuoLab — Painel Mensal de Indicadores</h1>
+<div class="subtitle">Junho/2026 · faturamento, margem, mix de produtos, ticket médio e fluxo de caixa do mês</div>
+<div class="meta-badge">Meta de margem na produção: 28–30%</div>
+
+<div class="section-title"><span>Resumo Financeiro do Mês (Empresa)</span><span class="line"></span></div>
+<div class="kpis" id="kpisFinanceiro"></div>
+
+<div class="grid2">
+  <div class="panel">
+    <h2>Custos Operacionais por Categoria</h2>
+    <canvas id="custoChart" height="220"></canvas>
+  </div>
+  <div class="panel">
+    <h2>Faturamento: Produção vs. Educacional</h2>
+    <canvas id="receitaSplitChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Detalhamento dos Custos — Junho</h2>
+  <div class="scroll-x">
+    <table id="custoTable"></table>
+  </div>
+  <div class="note">Custos operacionais (fora do custo de fábrica dos pedidos). "Equipe/Prestadores" inclui vendas, tráfego, contabilidade e consultoria financeira. Receita educacional (R$ 5.535,12) somada ao faturamento total — ainda sem detalhamento de custo direto informado, então o resultado líquido abaixo assume essa receita como margem cheia (ajustar se houver custo). Conversão de CRM ainda não disponível — pendente de acesso à ferramenta.</div>
+</div>
+
+<div class="section-title"><span>Produção — Pedidos de Junho</span><span class="line"></span></div>
+<div class="kpis" id="kpis"></div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="pedidos">Por Pedido</div>
+  <div class="tab" data-tab="itens">Por Item / Produto</div>
+  <div class="tab" data-tab="categoria">Por Categoria</div>
+  <div class="tab" data-tab="parceiros">Por Parceiro</div>
+</div>
+
+<div class="controls">
+  <select id="filterCliente"><option value="">Todos os clientes</option></select>
+  <select id="filterStatus"><option value="">Todos os status</option></select>
+  <select id="filterCategoria">
+    <option value="">Itens: produto + insumo</option>
+    <option value="produto">Somente produtos (excluir telas/insumos)</option>
+  </select>
+  <input type="text" id="search" placeholder="Buscar produto ou cliente…">
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <h2 id="chartTitle">Receita e Lucro por Pedido</h2>
+    <canvas id="mainChart" height="220"></canvas>
+  </div>
+  <div class="panel">
+    <h2 id="chart2Title">Margem (%) — Distribuição</h2>
+    <canvas id="marginChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="panel" id="tableWrap">
+  <h2 id="tableTitle">Pedidos de Junho</h2>
+  <div class="scroll-x">
+    <table id="mainTable"></table>
+  </div>
+  <div class="note" id="footnote"></div>
+</div>
+
+<script>
+const RAW_ORDERS = [{"id": "O1", "cliente": "Conspiracy", "codigo": "DL-2026-041", "data": "2026-06-22", "prazo": "2026-08-03", "status": "Pedido Criado", "servico": "Produção", "obs": "Produção de 12 camisetas piloto estampadas.", "pago_entrada": null, "pago_final": null, "itens": [{"produto": "Camiseta Coelho Preta", "qtd": 1, "custo_unit": 68, "venda_unit": 170, "total_venda": 170, "total_custo": 68, "lucro": 102, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Coelho Preta", "qtd": 3, "custo_unit": 66, "venda_unit": 165, "total_venda": 495, "total_custo": 198, "lucro": 297, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Lote"}, {"produto": "Camiseta Coelho Branca", "qtd": 1, "custo_unit": 66, "venda_unit": 165, "total_venda": 165, "total_custo": 66, "lucro": 99, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Monge Verde", "qtd": 1, "custo_unit": 62.5, "venda_unit": 156.25, "total_venda": 156.25, "total_custo": 62.5, "lucro": 93.75, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Monge Preta", "qtd": 1, "custo_unit": 60.5, "venda_unit": 151.25, "total_venda": 151.25, "total_custo": 60.5, "lucro": 90.75, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Alien - Oversized", "qtd": 1, "custo_unit": 69, "venda_unit": 172.5, "total_venda": 172.5, "total_custo": 69, "lucro": 103.5, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Fuck Branca", "qtd": 1, "custo_unit": 64, "venda_unit": 160, "total_venda": 160, "total_custo": 64, "lucro": 96, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Fuck Preta", "qtd": 1, "custo_unit": 62, "venda_unit": 155, "total_venda": 155, "total_custo": 62, "lucro": 93, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Call - Oversized", "qtd": 1, "custo_unit": 62, "venda_unit": 155, "total_venda": 155, "total_custo": 62, "lucro": 93, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Cons Cinza", "qtd": 1, "custo_unit": 61, "venda_unit": 152.5, "total_venda": 152.5, "total_custo": 61, "lucro": 91.5, "margem": 0.6, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Telas - Silk", "qtd": 1, "custo_unit": 260, "venda_unit": 260, "total_venda": 260, "total_custo": 260, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 2192.5, "custo": 1033.0, "lucro": 1159.5, "margem": 0.5288}, {"id": "O2", "cliente": "Minde", "codigo": "DL-2026-037", "data": "2026-06-19", "prazo": "2026-07-31", "status": "Em Produção", "servico": "Produção", "obs": "Produção de 2 camisetas piloto estampadas.", "pago_entrada": null, "pago_final": null, "itens": [{"produto": "Camiseta Pássaro", "qtd": 1, "custo_unit": 46, "venda_unit": 125, "total_venda": 125, "total_custo": 46, "lucro": 79, "margem": 0.632, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Camiseta Lobo - Oversized", "qtd": 1, "custo_unit": 44, "venda_unit": 122, "total_venda": 122, "total_custo": 44, "lucro": 78, "margem": 0.6393, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Telas - Silk", "qtd": 1, "custo_unit": 160, "venda_unit": 160, "total_venda": 160, "total_custo": 160, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 407.0, "custo": 250.0, "lucro": 157.0, "margem": 0.3857}, {"id": "O3", "cliente": "Nosy", "codigo": "DL-2026-042", "data": "2026-06-18", "prazo": "2026-07-30", "status": "Pedido Criado", "servico": "Produção", "obs": "24 camisetas", "pago_entrada": 387.97, "pago_final": 0, "itens": [{"produto": "Camiseta", "qtd": 24, "custo_unit": 46, "venda_unit": 62.16, "total_venda": 1491.89, "total_custo": 1104, "lucro": 387.89, "margem": 0.26, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Lote"}, {"produto": "Telas", "qtd": 1, "custo_unit": 60, "venda_unit": 60, "total_venda": 60, "total_custo": 60, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 1551.89, "custo": 1164.0, "lucro": 387.89, "margem": 0.2499}, {"id": "O4", "cliente": "Dead Paradise", "codigo": "DL-2026-041", "data": "2026-06-16", "prazo": "2026-07-28", "status": "Pedido Criado", "servico": "Produção", "obs": "45 suéteres tricot", "pago_entrada": 2922.75, "pago_final": 0, "itens": [{"produto": "Sweater de Tricot", "qtd": 45, "custo_unit": 84, "venda_unit": 129.9, "total_venda": 5845.5, "total_custo": 3780, "lucro": 2065.5, "margem": 0.3533, "parceiro": "Scalabrini", "categoria": "produto", "categoria_macro": "Tricot", "lote_tipo": "Lote"}], "receita": 5845.5, "custo": 3780.0, "lucro": 2065.5, "margem": 0.3533}, {"id": "O5", "cliente": "Safe Supremacy", "codigo": "DL-2026-040", "data": "2026-06-16", "prazo": "2026-07-28", "status": "Pedido Criado", "servico": "Produção", "obs": "30 baby tees", "pago_entrada": 773.1, "pago_final": 0, "itens": [{"produto": "Baby Tee", "qtd": 30, "custo_unit": 31, "venda_unit": 49.21, "total_venda": 1476.19, "total_custo": 930, "lucro": 546.19, "margem": 0.37, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Baby Tee", "lote_tipo": "Lote"}, {"produto": "Telas", "qtd": 1, "custo_unit": 70, "venda_unit": 70, "total_venda": 70, "total_custo": 70, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 1546.19, "custo": 1000.0, "lucro": 546.19, "margem": 0.3532}, {"id": "O6", "cliente": "Doux Company", "codigo": "DL-2026-038", "data": "2026-06-16", "prazo": "2026-07-28", "status": "Pedido Criado", "servico": "Produção", "obs": "90 calças jeans", "pago_entrada": null, "pago_final": null, "itens": [{"produto": "Calça Jeans - Preta", "qtd": 30, "custo_unit": 108, "venda_unit": 136.5, "total_venda": 4095.0, "total_custo": 3240, "lucro": 855.0, "margem": 0.2088, "parceiro": "Fio Denim", "categoria": "produto", "categoria_macro": "Calça Jeans", "lote_tipo": "Lote"}, {"produto": "Calça Jeans - Lavagem", "qtd": 30, "custo_unit": 108, "venda_unit": 138.5, "total_venda": 4155.0, "total_custo": 3240, "lucro": 915.0, "margem": 0.2202, "parceiro": "Fio Denim", "categoria": "produto", "categoria_macro": "Calça Jeans", "lote_tipo": "Lote"}, {"produto": "Calça Jeans - Clara", "qtd": 30, "custo_unit": 108, "venda_unit": 136.5, "total_venda": 4095.0, "total_custo": 3240, "lucro": 855.0, "margem": 0.2088, "parceiro": "Fio Denim", "categoria": "produto", "categoria_macro": "Calça Jeans", "lote_tipo": "Lote"}], "receita": 12345.0, "custo": 9720.0, "lucro": 2625.0, "margem": 0.2126}, {"id": "O7", "cliente": "Pirtt", "codigo": "DL-2026-038", "data": "2026-06-12", "prazo": "2026-07-10", "status": "Em Produção", "servico": "Produção", "obs": "Pilotos: 1 camiseta estampada e 1 calça jeans.", "pago_entrada": null, "pago_final": null, "itens": [{"produto": "Camiseta - Boxy", "qtd": 1, "custo_unit": 45.5, "venda_unit": 125, "total_venda": 125, "total_custo": 45.5, "lucro": 79.5, "margem": 0.636, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Tela - Silk", "qtd": 1, "custo_unit": 70, "venda_unit": 70, "total_venda": 70, "total_custo": 70, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}, {"produto": "Calça Jeans - Reta", "qtd": 1, "custo_unit": 105, "venda_unit": 280, "total_venda": 280, "total_custo": 105, "lucro": 175, "margem": 0.625, "parceiro": "Fio Denim", "categoria": "produto", "categoria_macro": "Calça Jeans", "lote_tipo": "Piloto"}], "receita": 475.0, "custo": 220.5, "lucro": 254.5, "margem": 0.5358}, {"id": "O8", "cliente": "Deprimé", "codigo": "DL-2026-038", "data": "2026-06-11", "prazo": "2026-07-23", "status": "Em Produção", "servico": "Produção", "obs": "Produção de piloto de camiseta estampada.", "pago_entrada": 87.5, "pago_final": 87.5, "itens": [{"produto": "Camiseta - Regular", "qtd": 1, "custo_unit": 42, "venda_unit": 125, "total_venda": 125, "total_custo": 42, "lucro": 83, "margem": 0.664, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Piloto"}, {"produto": "Tela - Silk", "qtd": 1, "custo_unit": 50, "venda_unit": 50, "total_venda": 50, "total_custo": 50, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 175.0, "custo": 92.0, "lucro": 83.0, "margem": 0.4743}, {"id": "O9", "cliente": "Capre", "codigo": "manual", "data": "2026-06-10", "prazo": "2026-07-22", "status": "Pedido Criado", "servico": "Produção", "obs": "Produção de 30 calças jeans.", "pago_entrada": 2294.25, "pago_final": 0, "itens": [{"produto": "Calça Jeans", "qtd": 30, "custo_unit": 115, "venda_unit": 152.95, "total_venda": 4588.5, "total_custo": 3450, "lucro": 1138.5, "margem": 0.2481, "parceiro": "Fio Denim", "categoria": "produto", "categoria_macro": "Calça Jeans", "lote_tipo": "Lote"}], "receita": 4588.5, "custo": 3450.0, "lucro": 1138.5, "margem": 0.2481}, {"id": "O10", "cliente": "Edifício 118", "codigo": "DL-2026-038", "data": "2026-06-05", "prazo": "2026-07-17", "status": "Em Produção", "servico": "Produção", "obs": "Produção de 20 camisetas estampadas.", "pago_entrada": null, "pago_final": null, "itens": [{"produto": "Camiseta - Regular", "qtd": 20, "custo_unit": 44.5, "venda_unit": 60.96, "total_venda": 1219.18, "total_custo": 890.0, "lucro": 329.18, "margem": 0.27, "parceiro": "TNR Confecções", "categoria": "produto", "categoria_macro": "Camiseta", "lote_tipo": "Lote"}, {"produto": "Telas - Silk", "qtd": 1, "custo_unit": 70, "venda_unit": 70, "total_venda": 70, "total_custo": 70, "lucro": 0, "margem": 0.0, "parceiro": "TNR Confecções", "categoria": "insumo", "categoria_macro": "Insumo", "lote_tipo": "-"}], "receita": 1289.18, "custo": 960.0, "lucro": 329.18, "margem": 0.2553}];
+const CUSTOS = [{"data": "2026-05-30", "motivo": "Passagens Petropolis (Joao e 50% Jess)", "empresa": "Clickbus", "valor": 379.77, "categoria": "Viagens/Logística"}, {"data": "2026-05-31", "motivo": "Passagens Petrópolis (TK e Paulo)", "empresa": "Clickbus", "valor": 183.22, "categoria": "Viagens/Logística"}, {"data": "2026-06-02", "motivo": "Uber ida pra fábrica", "empresa": "Uber", "valor": 18.7, "categoria": "Viagens/Logística"}, {"data": "2026-06-02", "motivo": "Almoço", "empresa": "Ifood", "valor": 118.89, "categoria": "Alimentação"}, {"data": "2026-06-02", "motivo": "Modelo shooting catálogo", "empresa": "Miguel", "valor": 200.0, "categoria": "Marketing/Conteúdo"}, {"data": "2026-06-02", "motivo": "Uber ida para rodoviária", "empresa": "Uber", "valor": 35.0, "categoria": "Viagens/Logística"}, {"data": "2026-06-03", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 650.0, "categoria": "Tráfego Pago"}, {"data": "2026-06-08", "motivo": "Equipe Tráfego (referente a 2 mensalidades)", "empresa": "Adilson", "valor": 800.0, "categoria": "Equipe/Prestadores"}, {"data": "2026-06-08", "motivo": "Equipe Vendas", "empresa": "Lauren", "valor": 2904.35, "categoria": "Equipe/Prestadores"}, {"data": "2026-06-08", "motivo": "Equipe Consultoria Financeira", "empresa": "Lucas", "valor": 1500.0, "categoria": "Equipe/Prestadores"}, {"data": "2026-06-08", "motivo": "Equipe Contabilidade", "empresa": "Prando", "valor": 300.0, "categoria": "Equipe/Prestadores"}, {"data": "2026-05-13", "motivo": "Pacote Pro Claude", "empresa": "Claude", "valor": 113.85, "categoria": "Ferramentas/SaaS"}, {"data": "2026-06-13", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 459.42, "categoria": "Tráfego Pago"}, {"data": "2026-06-14", "motivo": "Hospedagem", "empresa": "Hostinger", "valor": 48.99, "categoria": "Ferramentas/SaaS"}, {"data": "2026-06-17", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 456.14, "categoria": "Tráfego Pago"}, {"data": "2026-06-22", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 457.49, "categoria": "Tráfego Pago"}, {"data": "2026-06-25", "motivo": "E-SIM TIM (Chatbot)", "empresa": "TIM", "valor": 19.99, "categoria": "Ferramentas/SaaS"}, {"data": "2026-06-25", "motivo": "Upgrade Hospedagem", "empresa": "Hostinger", "valor": 58.51, "categoria": "Ferramentas/SaaS"}, {"data": "2026-06-25", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 457.13, "categoria": "Tráfego Pago"}, {"data": "2026-06-28", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 457.28, "categoria": "Tráfego Pago"}, {"data": "2026-06-30", "motivo": "Saldo tráfego pago", "empresa": "Facebook", "valor": 457.47, "categoria": "Tráfego Pago"}];
+const RECEITA_EDUCACIONAL = 5535.12;
+
+const fmtR = n => 'R$ ' + (n ?? 0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPct = n => ((n ?? 0)*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) + '%';
+const marginClass = m => m >= 0.30 ? 'margem-alta' : (m >= 0.20 ? 'margem-media' : 'margem-baixa');
+
+let state = { tab:'pedidos', cliente:'', status:'', categoria:'', search:'', sortKey:null, sortDir:1, openOrders:new Set() };
+
+// populate filters
+const clientes = [...new Set(RAW_ORDERS.map(o=>o.cliente))].sort();
+const statuses = [...new Set(RAW_ORDERS.map(o=>o.status))].sort();
+const selCliente = document.getElementById('filterCliente');
+clientes.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; selCliente.appendChild(o); });
+const selStatus = document.getElementById('filterStatus');
+statuses.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; selStatus.appendChild(o); });
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    state.tab = t.dataset.tab;
+    state.sortKey=null;
+    render();
+  });
+});
+selCliente.addEventListener('change', e=>{ state.cliente=e.target.value; render(); });
+selStatus.addEventListener('change', e=>{ state.status=e.target.value; render(); });
+document.getElementById('filterCategoria').addEventListener('change', e=>{ state.categoria=e.target.value; render(); });
+document.getElementById('search').addEventListener('input', e=>{ state.search=e.target.value.toLowerCase(); render(); });
+
+function filteredOrders(){
+  return RAW_ORDERS.filter(o=>{
+    if(state.cliente && o.cliente!==state.cliente) return false;
+    if(state.status && o.status!==state.status) return false;
+    if(state.search){
+      const hay = (o.cliente+' '+o.codigo+' '+o.itens.map(i=>i.produto).join(' ')).toLowerCase();
+      if(!hay.includes(state.search)) return false;
+    }
+    return true;
+  }).map(o=>{
+    if(!state.categoria) return o;
+    const itens = o.itens.filter(i=>i.categoria===state.categoria);
+    const receita = itens.reduce((a,i)=>a+i.total_venda,0);
+    const custo = itens.reduce((a,i)=>a+i.total_custo,0);
+    const lucro = receita-custo;
+    return {...o, itens, receita, custo, lucro, margem: receita? lucro/receita : 0};
+  }).filter(o=>o.itens.length>0);
+}
+
+function itemAggregate(orders){
+  const map = {};
+  orders.forEach(o=>{
+    o.itens.forEach(i=>{
+      const key = i.produto;
+      if(!map[key]) map[key] = {produto:key, qtd:0, receita:0, custo:0, lucro:0, categoria:i.categoria, pedidos:new Set(), parceiros:new Set()};
+      map[key].qtd += i.qtd;
+      map[key].receita += i.total_venda;
+      map[key].custo += i.total_custo;
+      map[key].lucro += i.lucro;
+      map[key].pedidos.add(o.cliente);
+      map[key].parceiros.add(i.parceiro);
+    });
+  });
+  return Object.values(map).map(r=>({
+    ...r, margem: r.receita? r.lucro/r.receita : 0,
+    nPedidos: r.pedidos.size, parceiro: [...r.parceiros].join(', ')
+  }));
+}
+
+function partnerAggregate(orders){
+  const map = {};
+  orders.forEach(o=>{
+    o.itens.forEach(i=>{
+      const key = i.parceiro;
+      if(!map[key]) map[key] = {parceiro:key, receita:0, custo:0, lucro:0, itens:0};
+      map[key].receita += i.total_venda;
+      map[key].custo += i.total_custo;
+      map[key].lucro += i.lucro;
+      map[key].itens += 1;
+    });
+  });
+  return Object.values(map).map(r=>({...r, margem: r.receita? r.lucro/r.receita:0}));
+}
+
+function categoryAggregate(orders){
+  const map = {};
+  orders.forEach(o=>{
+    o.itens.forEach(i=>{
+      if(i.categoria!=='produto') return;
+      const key = i.categoria_macro || 'Outro';
+      if(!map[key]) map[key] = {categoria:key, qtd:0, receita:0, custo:0, lucro:0};
+      map[key].qtd += i.qtd;
+      map[key].receita += i.total_venda;
+      map[key].custo += i.total_custo;
+      map[key].lucro += i.lucro;
+    });
+  });
+  return Object.values(map).map(r=>({...r, margem: r.receita? r.lucro/r.receita:0}));
+}
+
+function loteAggregate(orders){
+  const map = {};
+  orders.forEach(o=>{
+    o.itens.forEach(i=>{
+      if(i.categoria!=='produto') return;
+      const key = i.lote_tipo || '-';
+      if(!map[key]) map[key] = {tipo:key, nItens:0, receita:0, custo:0, lucro:0};
+      map[key].nItens += 1;
+      map[key].receita += i.total_venda;
+      map[key].custo += i.total_custo;
+      map[key].lucro += i.lucro;
+    });
+  });
+  return Object.values(map).map(r=>({...r, margem: r.receita? r.lucro/r.receita:0}));
+}
+
+let mainChart, marginChart, custoChart, receitaSplitChart;
+
+function render(){
+  renderResumoFinanceiro();
+  const orders = filteredOrders();
+  renderKpis(orders);
+  if(state.tab==='pedidos') renderPedidos(orders);
+  else if(state.tab==='itens') renderItens(orders);
+  else if(state.tab==='categoria') renderCategoria(orders);
+  else renderParceiros(orders);
+}
+
+function renderResumoFinanceiro(){
+  const receitaProducao = RAW_ORDERS.reduce((a,o)=>a+o.receita,0);
+  const custoProducao = RAW_ORDERS.reduce((a,o)=>a+o.custo,0);
+  const lucroBrutoProducao = receitaProducao - custoProducao;
+  const faturamentoTotal = receitaProducao + RECEITA_EDUCACIONAL;
+  const custosOperacionais = CUSTOS.reduce((a,c)=>a+c.valor,0);
+  const resultadoLiquido = lucroBrutoProducao + RECEITA_EDUCACIONAL - custosOperacionais;
+  const margemLiquida = resultadoLiquido / faturamentoTotal;
+
+  document.getElementById('kpisFinanceiro').innerHTML = `
+    <div class="kpi highlight"><div class="label">Faturamento Total</div><div class="value orange">${fmtR(faturamentoTotal)}</div><div class="sub">Produção + Educacional</div></div>
+    <div class="kpi"><div class="label">Receita Produção</div><div class="value">${fmtR(receitaProducao)}</div></div>
+    <div class="kpi"><div class="label">Receita Educacional</div><div class="value">${fmtR(RECEITA_EDUCACIONAL)}</div></div>
+    <div class="kpi"><div class="label">Custos Operacionais</div><div class="value red">${fmtR(custosOperacionais)}</div><div class="sub">fora do custo de fábrica</div></div>
+    <div class="kpi"><div class="label">Lucro Bruto Produção</div><div class="value green">${fmtR(lucroBrutoProducao)}</div></div>
+    <div class="kpi highlight"><div class="label">Resultado Líquido Estimado</div><div class="value ${resultadoLiquido>=0?'green':'red'}">${fmtR(resultadoLiquido)}</div><div class="sub">${fmtPct(margemLiquida)} do faturamento total</div></div>
+  `;
+
+  // custo por categoria chart
+  const catMap = {};
+  CUSTOS.forEach(c=>{ catMap[c.categoria] = (catMap[c.categoria]||0) + c.valor; });
+  const catLabels = Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
+  const ctxCusto = document.getElementById('custoChart');
+  if(custoChart) custoChart.destroy();
+  custoChart = new Chart(ctxCusto, {
+    type:'bar',
+    data:{ labels:catLabels, datasets:[{ label:'Custo', data: catLabels.map(k=>catMap[k]), backgroundColor:'#7c5cff' }] },
+    options:{ indexAxis:'y', responsive:true, plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{color:'#9a9aa2'}, grid:{color:'#2a2a2e'}}, y:{ticks:{color:'#9a9aa2'}, grid:{color:'#2a2a2e'}} } }
+  });
+
+  const ctxSplit = document.getElementById('receitaSplitChart');
+  if(receitaSplitChart) receitaSplitChart.destroy();
+  receitaSplitChart = new Chart(ctxSplit, {
+    type:'doughnut',
+    data:{ labels:['Produção','Educacional'], datasets:[{ data:[receitaProducao, RECEITA_EDUCACIONAL], backgroundColor:['#7c5cff','#3ddc84'] }] },
+    options:{ responsive:true, plugins:{ legend:{position:'bottom', labels:{color:'#f2f2f2'}} } }
+  });
+
+  // custo table
+  const custoTable = document.getElementById('custoTable');
+  const sortedCustos = [...CUSTOS].sort((a,b)=> a.data.localeCompare(b.data));
+  custoTable.innerHTML = `
+    <thead><tr><th>Data</th><th>Motivo</th><th>Empresa</th><th>Categoria</th><th>Valor</th></tr></thead>
+    <tbody>
+      ${sortedCustos.map(c=>`
+        <tr>
+          <td>${c.data.split('-').reverse().join('/')}</td>
+          <td>${c.motivo}</td>
+          <td>${c.empresa}</td>
+          <td><span class="tag produto">${c.categoria}</span></td>
+          <td class="num">${fmtR(c.valor)}</td>
+        </tr>`).join('')}
+      <tr style="font-weight:700;">
+        <td colspan="4">TOTAL</td>
+        <td class="num">${fmtR(custosOperacionais)}</td>
+      </tr>
+    </tbody>
+  `;
+}
+
+function renderKpis(orders){
+  const receita = orders.reduce((a,o)=>a+o.receita,0);
+  const custo = orders.reduce((a,o)=>a+o.custo,0);
+  const lucro = receita-custo;
+  const margem = receita? lucro/receita : 0;
+  const ticket = orders.length? receita/orders.length : 0;
+  const nPecas = orders.reduce((a,o)=>a+o.itens.filter(i=>i.categoria==='produto').reduce((s,i)=>s+i.qtd,0),0);
+  const pagamentosInfo = orders.filter(o=>o.pago_entrada!==null);
+  const pagoTotal = pagamentosInfo.reduce((a,o)=>a+(o.pago_entrada||0)+(o.pago_final||0),0);
+  const receitaComDado = pagamentosInfo.reduce((a,o)=>a+o.receita,0);
+  const pctPago = receitaComDado? pagoTotal/receitaComDado : 0;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="label">Receita Total</div><div class="value orange">${fmtR(receita)}</div><div class="sub">${orders.length} pedido(s)</div></div>
+    <div class="kpi"><div class="label">Custo Total</div><div class="value">${fmtR(custo)}</div></div>
+    <div class="kpi"><div class="label">Lucro Total</div><div class="value green">${fmtR(lucro)}</div></div>
+    <div class="kpi"><div class="label">Margem Média</div><div class="value ${marginClass(margem)}">${fmtPct(margem)}</div><div class="sub">ponderada por receita</div></div>
+    <div class="kpi"><div class="label">Ticket Médio</div><div class="value orange">${fmtR(ticket)}</div><div class="sub">receita ÷ nº pedidos</div></div>
+    <div class="kpi"><div class="label">Peças Produzidas</div><div class="value">${nPecas}</div><div class="sub">exclui insumos/telas</div></div>
+    <div class="kpi"><div class="label">Recebido (pedidos c/ dado)</div><div class="value">${fmtPct(pctPago)}</div><div class="sub">${pagamentosInfo.length} de ${orders.length} pedidos com registro</div></div>
+  `;
+}
+
+function sortRows(rows, key, dir){
+  if(!key) return rows;
+  return [...rows].sort((a,b)=>{
+    let va=a[key], vb=b[key];
+    if(typeof va==='string') return dir*va.localeCompare(vb);
+    return dir*((va??0)-(vb??0));
+  });
+}
+
+function th(label,key){
+  const active = state.sortKey===key;
+  return `<th data-key="${key}">${label}${active?(state.sortDir>0?' ▲':' ▼'):''}</th>`;
+}
+
+function attachSort(){
+  document.querySelectorAll('#mainTable thead th').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const key = el.dataset.key;
+      if(!key) return;
+      if(state.sortKey===key) state.sortDir*=-1; else {state.sortKey=key; state.sortDir=-1;}
+      render();
+    });
+  });
+}
+
+function renderPedidos(orders){
+  document.getElementById('tableTitle').textContent = 'Pedidos de Junho';
+  document.getElementById('chartTitle').textContent = 'Receita e Lucro por Pedido';
+  document.getElementById('chart2Title').textContent = 'Margem (%) — Distribuição';
+  let rows = orders.map(o=>({
+    cliente:o.cliente, codigo:o.codigo, data:o.data, status:o.status,
+    receita:o.receita, custo:o.custo, lucro:o.lucro, margem:o.margem, itens:o.itens,
+    pago_entrada:o.pago_entrada, pago_final:o.pago_final
+  }));
+  rows = sortRows(rows, state.sortKey || 'data', state.sortKey?state.sortDir:1);
+
+  const table = document.getElementById('mainTable');
+  table.innerHTML = `
+    <thead><tr>
+      <th></th>
+      ${th('Cliente / Marca','cliente')}
+      ${th('Código','codigo')}
+      ${th('Data','data')}
+      ${th('Status','status')}
+      ${th('Receita','receita')}
+      ${th('Custo','custo')}
+      ${th('Lucro','lucro')}
+      ${th('Margem','margem')}
+      <th>Pagamento</th>
+    </tr></thead>
+    <tbody></tbody>
+  `;
+  const tbody = table.querySelector('tbody');
+  rows.forEach((o)=>{
+    const tr = document.createElement('tr');
+    tr.className='order-row';
+    const pago = (o.pago_entrada!==null) ? fmtPct(((o.pago_entrada||0)+(o.pago_final||0))/o.receita) : '<span class="pending-pill">sem dado</span>';
+    tr.innerHTML = `
+      <td><span class="chevron ${state.openOrders.has(o.cliente+o.codigo+o.data)?'open':''}">▶</span></td>
+      <td>${o.cliente}</td>
+      <td>${o.codigo}</td>
+      <td>${o.data.split('-').reverse().join('/')}</td>
+      <td><span class="status-pill">${o.status}</span></td>
+      <td class="num">${fmtR(o.receita)}</td>
+      <td class="num">${fmtR(o.custo)}</td>
+      <td class="num">${fmtR(o.lucro)}</td>
+      <td class="num ${marginClass(o.margem)}">${fmtPct(o.margem)}</td>
+      <td class="num">${pago}</td>
+    `;
+    const subId = o.cliente+o.codigo+o.data;
+    tr.addEventListener('click', ()=>{
+      if(state.openOrders.has(subId)) state.openOrders.delete(subId); else state.openOrders.add(subId);
+      render();
+    });
+    tbody.appendChild(tr);
+
+    const sub = document.createElement('tr');
+    sub.className = 'items-subtable' + (state.openOrders.has(subId)?' open':'');
+    const itemRows = o.itens.map(i=>`
+      <tr>
+        <td>${i.produto} <span class="tag ${i.categoria}">${i.categoria}</span></td>
+        <td class="num">${i.qtd}</td>
+        <td class="num">${fmtR(i.custo_unit)}</td>
+        <td class="num">${fmtR(i.venda_unit)}</td>
+        <td class="num">${fmtR(i.total_venda)}</td>
+        <td class="num ${marginClass(i.margem)}">${fmtPct(i.margem)}</td>
+        <td>${i.parceiro}</td>
+      </tr>`).join('');
+    sub.innerHTML = `<td colspan="10"><div class="items-inner"><table>
+      <thead><tr><th>Item</th><th>Qtd</th><th>Custo Unit.</th><th>Venda Unit.</th><th>Total</th><th>Margem</th><th>Parceiro</th></tr></thead>
+      <tbody>${itemRows}</tbody>
+    </table></div></td>`;
+    tbody.appendChild(sub);
+  });
+  attachSort();
+  document.getElementById('footnote').innerHTML = 'Clique numa linha para ver os itens do pedido. Ordene clicando no cabeçalho da coluna. "Pagamento" mostra % recebido (entrada + final) sobre o valor do pedido, quando há registro no sistema.';
+
+  drawMainChart(orders.map(o=>o.cliente), orders.map(o=>o.receita), orders.map(o=>o.lucro));
+  drawMarginChart(orders.map(o=>o.margem*100));
+}
+
+function renderItens(orders){
+  document.getElementById('tableTitle').textContent = 'Itens / Produtos (agregado)';
+  document.getElementById('chartTitle').textContent = 'Receita e Lucro por Item';
+  document.getElementById('chart2Title').textContent = 'Margem (%) — Distribuição';
+  let rows = itemAggregate(orders);
+  rows = sortRows(rows, state.sortKey || 'receita', state.sortKey?state.sortDir:-1);
+
+  const table = document.getElementById('mainTable');
+  table.innerHTML = `
+    <thead><tr>
+      ${th('Produto','produto')}
+      ${th('Categoria','categoria')}
+      ${th('Qtd Total','qtd')}
+      ${th('Receita','receita')}
+      ${th('Custo','custo')}
+      ${th('Lucro','lucro')}
+      ${th('Margem','margem')}
+      ${th('Nº Pedidos','nPedidos')}
+    </tr></thead>
+    <tbody>
+      ${rows.map(r=>`
+        <tr>
+          <td>${r.produto}</td>
+          <td><span class="tag ${r.categoria}">${r.categoria}</span></td>
+          <td class="num">${r.qtd}</td>
+          <td class="num">${fmtR(r.receita)}</td>
+          <td class="num">${fmtR(r.custo)}</td>
+          <td class="num">${fmtR(r.lucro)}</td>
+          <td class="num ${marginClass(r.margem)}">${fmtPct(r.margem)}</td>
+          <td class="num">${r.nPedidos}</td>
+        </tr>`).join('')}
+    </tbody>
+  `;
+  attachSort();
+  document.getElementById('footnote').innerHTML = '"Insumo" = telas/silk repassadas ao custo (margem ~0%), não é margem de produto. Use o filtro acima para excluir esses itens da análise de margem.';
+
+  const top = rows.slice(0,10);
+  drawMainChart(top.map(r=>r.produto), top.map(r=>r.receita), top.map(r=>r.lucro));
+  drawMarginChart(rows.map(r=>r.margem*100));
+}
+
+function renderCategoria(orders){
+  document.getElementById('tableTitle').textContent = 'Margem por Categoria de Produto';
+  document.getElementById('chartTitle').textContent = 'Margem por Categoria vs. Meta (28–30%)';
+  document.getElementById('chart2Title').textContent = 'Mix de Produção: Piloto vs. Lote';
+  let rows = categoryAggregate(orders);
+  rows = sortRows(rows, state.sortKey || 'receita', state.sortKey?state.sortDir:-1);
+
+  const table = document.getElementById('mainTable');
+  table.innerHTML = `
+    <thead><tr>
+      ${th('Categoria','categoria')}
+      ${th('Qtd Peças','qtd')}
+      ${th('Receita','receita')}
+      ${th('Custo','custo')}
+      ${th('Lucro','lucro')}
+      ${th('Margem','margem')}
+      <th>vs. Meta (28%)</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r=>{
+        const diff = r.margem - 0.28;
+        const diffLabel = (diff>=0?'+':'') + (diff*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) + ' p.p.';
+        return `
+        <tr>
+          <td>${r.categoria}</td>
+          <td class="num">${r.qtd}</td>
+          <td class="num">${fmtR(r.receita)}</td>
+          <td class="num">${fmtR(r.custo)}</td>
+          <td class="num">${fmtR(r.lucro)}</td>
+          <td class="num ${marginClass(r.margem)}">${fmtPct(r.margem)}</td>
+          <td class="num ${diff>=0?'margem-alta':'margem-baixa'}">${diffLabel}</td>
+        </tr>`;}).join('')}
+    </tbody>
+  `;
+  attachSort();
+  document.getElementById('footnote').innerHTML = 'Meta de margem na produção: 28–30% (linha de referência da tabela de preços 2026). Categorias abaixo de 28% merecem revisão de custo/preço.';
+
+  drawMainChart(rows.map(r=>r.categoria), rows.map(r=>r.receita), rows.map(r=>r.lucro));
+
+  // segundo grafico: piloto vs lote
+  const lote = loteAggregate(orders);
+  const ctx = document.getElementById('marginChart');
+  if(marginChart) marginChart.destroy();
+  marginChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: lote.map(l=>l.tipo),
+      datasets:[
+        {label:'Margem (%)', data: lote.map(l=>+(l.margem*100).toFixed(1)), backgroundColor:['#ffcc4d','#3ddc84']}
+      ]
+    },
+    options:{ responsive:true, plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{color:'#9a9aa2'}, grid:{color:'#2a2a2e'}}, y:{ticks:{color:'#9a9aa2'}, grid:{color:'#2a2a2e'}} } }
+  });
+}
+
+function renderParceiros(orders){
+  document.getElementById('tableTitle').textContent = 'Parceiros / Fornecedores';
+  document.getElementById('chartTitle').textContent = 'Receita e Lucro por Parceiro';
+  document.getElementById('chart2Title').textContent = 'Margem (%) — Distribuição';
+  let rows = partnerAggregate(orders);
+  rows = sortRows(rows, state.sortKey || 'receita', state.sortKey?state.sortDir:-1);
+
+  const table = document.getElementById('mainTable');
+  table.innerHTML = `
+    <thead><tr>
+      ${th('Parceiro','parceiro')}
+      ${th('Nº Itens','itens')}
+      ${th('Receita','receita')}
+      ${th('Custo','custo')}
+      ${th('Lucro','lucro')}
+      ${th('Margem','margem')}
+    </tr></thead>
+    <tbody>
+      ${rows.map(r=>`
+        <tr>
+          <td>${r.parceiro}</td>
+          <td class="num">${r.itens}</td>
+          <td class="num">${fmtR(r.receita)}</td>
+          <td class="num">${fmtR(r.custo)}</td>
+          <td class="num">${fmtR(r.lucro)}</td>
+          <td class="num ${marginClass(r.margem)}">${fmtPct(r.margem)}</td>
+        </tr>`).join('')}
+    </tbody>
+  `;
+  attachSort();
+  document.getElementById('footnote').innerHTML = 'Margem por parceiro considera itens de produto + insumo repassados via aquele fornecedor.';
+
+  drawMainChart(rows.map(r=>r.parceiro), rows.map(r=>r.receita), rows.map(r=>r.lucro));
+  drawMarginChart(rows.map(r=>r.margem*100));
+}
+
+function drawMainChart(labels, receitas, lucros){
+  const ctx = document.getElementById('mainChart');
+  if(mainChart) mainChart.destroy();
+  mainChart = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'Receita', data:receitas, backgroundColor:'#7c5cff'},
+      {label:'Lucro', data:lucros, backgroundColor:'#3ddc84'}
+    ]},
+    options:{
+      responsive:true,
+      plugins:{ legend:{labels:{color:'#f2f2f2'}} },
+      scales:{
+        x:{ ticks:{color:'#9a9aa2', maxRotation:40, minRotation:0} , grid:{color:'#2a2a2e'}},
+        y:{ ticks:{color:'#9a9aa2'}, grid:{color:'#2a2a2e'} }
+      }
+    }
+  });
+}
+
+function drawMarginChart(margens){
+  const buckets = {'<20%':0, '20–30%':0, '30–45%':0, '≥45%':0};
+  margens.forEach(m=>{
+    if(m<20) buckets['<20%']++;
+    else if(m<30) buckets['20–30%']++;
+    else if(m<45) buckets['30–45%']++;
+    else buckets['≥45%']++;
+  });
+  const ctx = document.getElementById('marginChart');
+  if(marginChart) marginChart.destroy();
+  marginChart = new Chart(ctx, {
+    type:'doughnut',
+    data:{
+      labels:Object.keys(buckets),
+      datasets:[{ data:Object.values(buckets), backgroundColor:['#ff5c5c','#ffcc4d','#3ddc84','#1a9e58'] }]
+    },
+    options:{ responsive:true, plugins:{ legend:{position:'bottom', labels:{color:'#f2f2f2'}} } }
+  });
+}
+
+render();
+</script>
+</body>
+</html>
